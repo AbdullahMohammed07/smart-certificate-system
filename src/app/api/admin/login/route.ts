@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key'
 
 export async function POST(request: NextRequest) {
   try {
     const { email, password } = await request.json()
+    console.log('Request body:', { email, password })
 
     if (!email || !password) {
       return NextResponse.json(
@@ -17,11 +19,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Find admin
-    const admin = await db.admin.findFirst({
+    const admin = await prisma.admin.findFirst({
       where: {
         email: email
       }
     })
+    console.log('Admin record from DB:', admin)
 
     if (!admin) {
       return NextResponse.json(
@@ -32,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     // Verify password
     const isPasswordValid = await bcrypt.compare(password, admin.password)
-
+    console.log('Password valid?', isPasswordValid)
     if (!isPasswordValid) {
       return NextResponse.json(
         { error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة' },

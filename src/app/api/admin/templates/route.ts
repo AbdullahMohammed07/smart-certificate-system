@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import prisma from '@/lib/prisma'
+console.log('Prisma DB Path:', process.env.DATABASE_URL)
 import jwt from 'jsonwebtoken'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key'
@@ -19,29 +20,75 @@ function verifyToken(request: NextRequest) {
     return null
   }
 }
-
 export async function GET(request: NextRequest) {
   try {
     const admin = verifyToken(request)
-    if (!admin) {
-      return NextResponse.json({ error: 'غير مصرح به' }, { status: 401 })
-    }
+    if (!admin) return NextResponse.json({ error: 'غير مصرح به' }, { status: 401 })
 
-    const templates = await db.certificateTemplate.findMany({
-      orderBy: {
-        createdAt: 'desc'
-      }
+    const events = await prisma.event.findMany({
+      include: {
+        _count: {
+          select: { attendees: true, certificates: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
     })
 
-    return NextResponse.json({ templates })
+    return NextResponse.json({ events })
   } catch (error) {
-    console.error('Get templates error:', error)
-    return NextResponse.json(
-      { error: 'حدث خطأ في جلب القوالب' },
-      { status: 500 }
-    )
+    console.error('Get events error:', error)
+    return NextResponse.json({ error: 'حدث خطأ في جلب الفعاليات' }, { status: 500 })
   }
 }
+
+// export async function GET(request: NextRequest) {
+//   try {
+//     const admin = verifyToken(request)
+//     if (!admin) {
+//       return NextResponse.json({ error: 'غير مصرح به' }, { status: 401 })
+//     }
+
+//     const templates = await prisma.certificateTemplate.findMany({
+//       orderBy: {
+//         createdAt: 'desc'
+//       }
+//     })
+
+//     const templatesWithBase64 = templates.map(template => ({
+//       ...template,
+//       backgroundImage: template.backgroundImage ? `data:image/jpeg;base64,${Buffer.from(template.backgroundImage).toString('base64')}` : '',
+//     }));
+
+//     return NextResponse.json({ templates: templatesWithBase64 })
+//   } catch (error) {
+//     console.error('Get templates error:', error)
+//     return NextResponse.json(
+//       { error: 'حدث خطأ في جلب القوالب' },
+//       { status: 500 }
+//     )
+//   }
+// }
+// export async function POST(request: NextRequest) {
+//   try {
+//     const admin = verifyToken(request)
+//     if (!admin) return NextResponse.json({ error: 'غير مصرح به' }, { status: 401 })
+
+//     const { name, description, date, type } = await request.json()
+
+//     if (!name || !date || !type) {
+//       return NextResponse.json({ error: 'جميع الحقول المطلوبة يجب ملؤها' }, { status: 400 })
+//     }
+
+//     const event = await prisma.event.create({
+//       data: { name, description, date: new Date(date), type }
+//     })
+
+//     return NextResponse.json({ message: 'تم إضافة الفعالية بنجاح', event })
+//   } catch (error) {
+//     console.error('Create event error:', error)
+//     return NextResponse.json({ error: 'حدث خطأ في إضافة الفعالية' }, { status: 500 })
+//   }
+// }
 
 export async function POST(request: NextRequest) {
   try {
@@ -73,7 +120,7 @@ export async function POST(request: NextRequest) {
     // If this template is set as active, deactivate all other templates
     const templateData: any = {
       name,
-      backgroundImage,
+      backgroundImage: Buffer.from(backgroundImage, 'base64'),
       namePosition,
       idPosition,
       eventNamePosition,
@@ -85,7 +132,7 @@ export async function POST(request: NextRequest) {
       isActive: false
     }
 
-    const template = await db.certificateTemplate.create({
+    const template = await prisma.certificateTemplate.create({
       data: templateData
     })
 

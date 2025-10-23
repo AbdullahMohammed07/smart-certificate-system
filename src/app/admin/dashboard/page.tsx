@@ -1,16 +1,84 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
-import { Users, Calendar, FileText, LogOut, Plus, Settings } from 'lucide-react'
+import { Users, Calendar, FileText, LogOut, Plus, Settings, Upload } from 'lucide-react'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+
+interface Event {
+  id: string
+  name: string
+  description?: string
+  date: string
+  type: string
+  createdAt: string
+  _count?: {
+    attendees: number
+    certificates: number
+  }
+}
+
+interface Template {
+  id: string
+  name: string
+  backgroundImage: string
+  namePosition: string
+  idPosition: string
+  eventNamePosition: string
+  datePosition: string
+  qrPosition: string
+  fontSize: number
+  fontFamily: string
+  color: string
+  isActive: boolean
+  createdAt: string
+}
 
 export default function AdminDashboard() {
   const [adminName, setAdminName] = useState('')
   const router = useRouter()
+  const [events, setEvents] = useState<Event[]>([])
+  const [templates, setTemplates] = useState<Template[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [isEventDialogOpen, setIsEventDialogOpen] = useState(false)
+  const [isTemplateDialogOpen, setIsTemplateDialogOpen] = useState(false)
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null)
+  const [editingTemplate, setEditingTemplate] = useState<Template | null>(null)
+
+  const [eventFormData, setEventFormData] = useState({
+    name: '',
+    description: '',
+    date: '',
+    type: 'training'
+  })
+
+  const [templateFormData, setTemplateFormData] = useState({
+    name: '',
+    backgroundImage: '',
+    fontSize: 24,
+    fontFamily: 'Arial',
+    color: '#000000'
+  })
+
+  const [positions, setPositions] = useState({
+    name: { x: 200, y: 200 },
+    id: { x: 200, y: 250 },
+    eventName: { x: 200, y: 300 },
+    date: { x: 200, y: 350 },
+    qr: { x: 500, y: 400 }
+  })
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const token = localStorage.getItem('adminToken')
@@ -24,7 +92,172 @@ export default function AdminDashboard() {
     if (name) {
       setAdminName(name)
     }
+    fetchEvents()
+    fetchTemplates()
   }, [router])
+
+  const fetchTemplates = async () => {
+    try {
+      const response = await fetch('/api/admin/templates', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setTemplates(data.templates || [])
+      } else if (response.status === 401) {
+        router.push('/admin')
+      }
+    } catch (err) {
+      setError('حدث خطأ في جلب القوالب')
+      setTemplates([])
+    }
+  }
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        const result = e.target?.result as string
+        const base64 = result.replace(/^data:image\/w+;base64,/,"")
+        setTemplateFormData({ ...templateFormData, backgroundImage: base64 })
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const handleTemplateSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const url = editingTemplate ? `/api/admin/templates/${editingTemplate.id}` : '/api/admin/templates'
+      const method = editingTemplate ? 'PUT' : 'POST'
+
+      const payload = {
+        ...templateFormData,
+        namePosition: JSON.stringify(positions.name),
+        idPosition: JSON.stringify(positions.id),
+        eventNamePosition: JSON.stringify(positions.eventName),
+        datePosition: JSON.stringify(positions.date),
+        qrPosition: JSON.stringify(positions.qr)
+      }
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        },
+        body: JSON.stringify(payload)
+      })
+
+      if (response.ok) {
+        setSuccess(editingTemplate ? 'تم تحديث القالب بنجاح' : 'تم إضافة القالب بنجاح')
+        setIsTemplateDialogOpen(false)
+        setTemplateFormData({ name: '', backgroundImage: '', fontSize: 24, fontFamily: 'Arial', color: '#000000' })
+        setEditingTemplate(null)
+        fetchTemplates()
+      } else {
+        const data = await response.json()
+        setError(data.error || 'حدث خطأ في حفظ القالب')
+      }
+    } catch (err) {
+      setError('حدث خطأ في الاتصال بالخادم')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleEditTemplate = (template: Template) => {
+    setEditingTemplate(template)
+    setTemplateFormData({
+      name: template.name,
+      backgroundImage: template.backgroundImage,
+      fontSize: template.fontSize,
+      fontFamily: template.fontFamily,
+      color: template.color
+    })
+    setPositions({
+      name: JSON.parse(template.namePosition),
+      id: JSON.parse(template.idPosition),
+      eventName: JSON.parse(template.eventNamePosition),
+      date: JSON.parse(template.datePosition),
+      qr: JSON.parse(template.qrPosition)
+    })
+    setIsTemplateDialogOpen(true)
+  }
+
+  const fetchEvents = async () => {
+    try {
+      const response = await fetch('/api/admin/events', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setEvents(data.events)
+      } else if (response.status === 401) {
+        router.push('/admin')
+      }
+    } catch (err) {
+      setError('حدث خطأ في جلب الفعاليات')
+    }
+  }
+
+  const handleEventSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsLoading(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const url = editingEvent ? `/api/admin/events/${editingEvent.id}` : '/api/admin/events'
+      const method = editingEvent ? 'PUT' : 'POST'
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
+        },
+        body: JSON.stringify(eventFormData)
+      })
+
+      if (response.ok) {
+        setSuccess(editingEvent ? 'تم تحديث الفعالية بنجاح' : 'تم إضافة الفعالية بنجاح')
+        setIsEventDialogOpen(false)
+        setEventFormData({ name: '', description: '', date: '', type: 'training' })
+        setEditingEvent(null)
+        fetchEvents()
+      } else {
+        const data = await response.json()
+        setError(data.error || 'حدث خطأ في حفظ الفعالية')
+      }
+    } catch (err) {
+      setError('حدث خطأ في الاتصال بالخادم')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleEditEvent = (event: Event) => {
+    setEditingEvent(event)
+    setEventFormData({
+      name: event.name,
+      description: event.description || '',
+      date: new Date(event.date).toISOString().split('T')[0],
+      type: event.type
+    })
+    setIsEventDialogOpen(true)
+  }
 
   const handleLogout = () => {
     localStorage.removeItem('adminToken')
@@ -235,10 +468,78 @@ export default function AdminDashboard() {
                       إضافة وإدارة فعاليات التدريب والورش والمحاضرات
                     </CardDescription>
                   </div>
-                  <Button>
+                  <Button onClick={() => setIsEventDialogOpen(true)}>
                     <Plus className="w-4 h-4 ml-2" />
                     إضافة فعالية
                   </Button>
+
+                  <Dialog open={isEventDialogOpen} onOpenChange={setIsEventDialogOpen}>
+                    <DialogContent className="sm:max-w-[425px]">
+                      <DialogHeader>
+                        <DialogTitle>
+                          {editingEvent ? 'تحديث فعالية' : 'إضافة فعالية جديدة'}
+                        </DialogTitle>
+                        <DialogDescription>
+                          أدخل بيانات الفعالية الجديدة
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form onSubmit={handleEventSubmit} className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="name">اسم الفعالية</Label>
+                          <Input
+                            id="name"
+                            value={eventFormData.name}
+                            onChange={(e) => setEventFormData({ ...eventFormData, name: e.target.value })}
+                            required
+                          />
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <Label htmlFor="description">الوصف</Label>
+                          <Textarea
+                            id="description"
+                            value={eventFormData.description}
+                            onChange={(e) => setEventFormData({ ...eventFormData, description: e.target.value })}
+                            rows={3}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="date">التاريخ</Label>
+                          <Input
+                            id="date"
+                            type="date"
+                            value={eventFormData.date}
+                            onChange={(e) => setEventFormData({ ...eventFormData, date: e.target.value })}
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="type">نوع الفعالية</Label>
+                          <Select value={eventFormData.type} onValueChange={(value) => setEventFormData({ ...eventFormData, type: value })}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="اختر نوع الفعالية" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="training">تدريب</SelectItem>
+                              <SelectItem value="workshop">ورشة عمل</SelectItem>
+                              <SelectItem value="lecture">محاضرة</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <DialogFooter>
+                          <Button type="button" variant="outline" onClick={() => setIsEventDialogOpen(false)}>
+                            إلغاء
+                          </Button>
+                          <Button type="submit" disabled={isLoading}>
+                            {isLoading ? 'جاري الحفظ...' : (editingEvent ? 'تحديث' : 'إضافة')}
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
                 </div>
               </CardHeader>
               <CardContent>
@@ -250,12 +551,7 @@ export default function AdminDashboard() {
                   <p className="mt-1 text-sm text-gray-500">
                     قم بإضافة فعالية جديدة للبدء
                   </p>
-                  <div className="mt-6">
-                    <Button>
-                      <Plus className="w-4 h-4 ml-2" />
-                      إضافة فعالية
-                    </Button>
-                  </div>
+
                 </div>
               </CardContent>
             </Card>
@@ -282,8 +578,98 @@ export default function AdminDashboard() {
               </CardContent>
             </Card>
           </TabsContent>
-
           <TabsContent value="templates" className="space-y-6">
+  <Card>
+    <CardHeader>
+      <div className="flex items-center justify-between">
+        <div>
+          <CardTitle>قوالب الشهادات</CardTitle>
+          <CardDescription>
+            تصميم وإدارة قوالب الشهادات
+          </CardDescription>
+        </div>
+        <Button onClick={() => setIsTemplateDialogOpen(true)}>
+          <Plus className="w-4 h-4 ml-2" />
+          إضافة قالب
+        </Button>
+
+        <Dialog open={isTemplateDialogOpen} onOpenChange={setIsTemplateDialogOpen}>
+          <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>
+                {editingTemplate ? 'تحديث قالب' : 'إضافة قالب جديد'}
+              </DialogTitle>
+              <DialogDescription>
+                تصميم قالب شهادة جديد
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleTemplateSubmit} className="space-y-4">
+              {/* Your existing form inputs (name, background, font, positions, etc.) */}
+              {/* Keep this part as it is */}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsTemplateDialogOpen(false)}>
+                  إلغاء
+                </Button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading ? 'جاري الحفظ...' : (editingTemplate ? 'تحديث' : 'إضافة')}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </CardHeader>
+
+    <CardContent>
+      {templates.length === 0 ? (
+        <div className="text-center py-12">
+          <Settings className="mx-auto h-12 w-12 text-gray-400" />
+          <h3 className="mt-2 text-sm font-medium text-gray-900">
+            لا توجد قوالب
+          </h3>
+          <p className="mt-1 text-sm text-gray-500">
+            قم بإضافة قالب شهادة للبدء
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {templates.map((template) => (
+            <Card key={template.id}>
+              {template.backgroundImage && (
+                <img
+  src={template.backgroundImage.startsWith('data:') ? template.backgroundImage : `data:image/jpeg;base64,${template.backgroundImage}`}
+  alt={template.name}
+  className="w-full h-32 object-cover rounded"
+/>
+
+                // <img
+                //   src={template.backgroundImage}
+                //   alt={template.name}
+                //   className="w-full h-32 object-cover rounded"
+                // />
+              )}
+              <CardHeader>
+                <CardTitle>{template.name}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>خط: {template.fontFamily}</p>
+                <p>حجم الخط: {template.fontSize}</p>
+              </CardContent>
+              <div className="p-4">
+                <Button variant="outline" size="sm" onClick={() => handleEditTemplate(template)}>
+                  تعديل
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </CardContent>
+  </Card>
+</TabsContent>
+
+
+          {/* <TabsContent value="templates" className="space-y-6">
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -293,10 +679,216 @@ export default function AdminDashboard() {
                       تصميم وإدارة قوالب الشهادات
                     </CardDescription>
                   </div>
-                  <Button>
+                  <Button onClick={() => setIsTemplateDialogOpen(true)}>
                     <Plus className="w-4 h-4 ml-2" />
                     إضافة قالب
                   </Button>
+
+                  <Dialog open={isTemplateDialogOpen} onOpenChange={setIsTemplateDialogOpen}>
+                    <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>
+                          {editingTemplate ? 'تحديث قالب' : 'إضافة قالب جديد'}
+                        </DialogTitle>
+                        <DialogDescription>
+                          تصميم قالب شهادة جديد
+                        </DialogDescription>
+                      </DialogHeader>
+                      <form onSubmit={handleTemplateSubmit} className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="name">اسم القالب</Label>
+                          <Input
+                            id="name"
+                            value={templateFormData.name}
+                            onChange={(e) => setTemplateFormData({ ...templateFormData, name: e.target.value })}
+                            required
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>صورة الخلفية</Label>
+                          <div className="flex items-center space-x-2">
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={handleImageUpload}
+                              ref={fileInputRef}
+                              className="hidden"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <Upload className="w-4 h-4 ml-2" />
+                              رفع صورة
+                            </Button>
+                            {templateFormData.backgroundImage && (
+                              <span className="text-sm text-green-600">تم رفع الصورة</span>
+                            )}
+                          </div>
+                          {templateFormData.backgroundImage && (
+                            <div className="mt-2">
+                              <img
+                                src={templateFormData.backgroundImage}
+                                alt="Background preview"
+                                className="max-w-full h-32 object-cover rounded"
+                              />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="fontSize">حجم الخط</Label>
+                            <Input
+                              id="fontSize"
+                              type="number"
+                              value={templateFormData.fontSize}
+                              onChange={(e) => setTemplateFormData({ ...templateFormData, fontSize: parseInt(e.target.value) })}
+                              min="12"
+                              max="72"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <Label htmlFor="fontFamily">نوع الخط</Label>
+                            <Select value={templateFormData.fontFamily} onValueChange={(value) => setTemplateFormData({ ...templateFormData, fontFamily: value })}>
+                              <SelectTrigger>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Arial">Arial</SelectItem>
+                                <SelectItem value="Times New Roman">Times New Roman</SelectItem>
+                                <SelectItem value="Courier New">Courier New</SelectItem>
+                                <SelectItem value="Georgia">Georgia</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="color">لون الخط</Label>
+                          <Input
+                            id="color"
+                            type="color"
+                            value={templateFormData.color}
+                            onChange={(e) => setTemplateFormData({ ...templateFormData, color: e.target.value })}
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label>مواضع النصوص</Label>
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                              <Label className="text-xs">اسم المتدرب</Label>
+                              <div className="flex space-x-1">
+                                <Input
+                                  type="number"
+                                  value={positions.name.x}
+                                  onChange={(e) => setPositions({ ...positions, name: { ...positions.name, x: parseInt(e.target.value) } })}
+                                  placeholder="X"
+                                  className="w-20"
+                                />
+                                <Input
+                                  type="number"
+                                  value={positions.name.y}
+                                  onChange={(e) => setPositions({ ...positions, name: { ...positions.name, y: parseInt(e.target.value) } })}
+                                  placeholder="Y"
+                                  className="w-20"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <Label className="text-xs">رقم الشهادة</Label>
+                              <div className="flex space-x-1">
+                                <Input
+                                  type="number"
+                                  value={positions.id.x}
+                                  onChange={(e) => setPositions({ ...positions, id: { ...positions.id, x: parseInt(e.target.value) } })}
+                                  placeholder="X"
+                                  className="w-20"
+                                />
+                                <Input
+                                  type="number"
+                                  value={positions.id.y}
+                                  onChange={(e) => setPositions({ ...positions, id: { ...positions.id, y: parseInt(e.target.value) } })}
+                                  placeholder="Y"
+                                  className="w-20"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <Label className="text-xs">اسم الفعالية</Label>
+                              <div className="flex space-x-1">
+                                <Input
+                                  type="number"
+                                  value={positions.eventName.x}
+                                  onChange={(e) => setPositions({ ...positions, eventName: { ...positions.eventName, x: parseInt(e.target.value) } })}
+                                  placeholder="X"
+                                  className="w-20"
+                                />
+                                <Input
+                                  type="number"
+                                  value={positions.eventName.y}
+                                  onChange={(e) => setPositions({ ...positions, eventName: { ...positions.eventName, y: parseInt(e.target.value) } })}
+                                  placeholder="Y"
+                                  className="w-20"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <Label className="text-xs">التاريخ</Label>
+                              <div className="flex space-x-1">
+                                <Input
+                                  type="number"
+                                  value={positions.date.x}
+                                  onChange={(e) => setPositions({ ...positions, date: { ...positions.date, x: parseInt(e.target.value) } })}
+                                  placeholder="X"
+                                  className="w-20"
+                                />
+                                <Input
+                                  type="number"
+                                  value={positions.date.y}
+                                  onChange={(e) => setPositions({ ...positions, date: { ...positions.date, y: parseInt(e.target.value) } })}
+                                  placeholder="Y"
+                                  className="w-20"
+                                />
+                              </div>
+                            </div>
+                            <div>
+                              <Label className="text-xs">QR Code</Label>
+                              <div className="flex space-x-1">
+                                <Input
+                                  type="number"
+                                  value={positions.qr.x}
+                                  onChange={(e) => setPositions({ ...positions, qr: { ...positions.qr, x: parseInt(e.target.value) } })}
+                                  placeholder="X"
+                                  className="w-20"
+                                />
+                                <Input
+                                  type="number"
+                                  value={positions.qr.y}
+                                  onChange={(e) => setPositions({ ...positions, qr: { ...positions.qr, y: parseInt(e.target.value) } })}
+                                  placeholder="Y"
+                                  className="w-20"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <DialogFooter>
+                          <Button type="button" variant="outline" onClick={() => setIsTemplateDialogOpen(false)}>
+                            إلغاء
+                          </Button>
+                          <Button type="submit" disabled={isLoading}>
+                            {isLoading ? 'جاري الحفظ...' : (editingTemplate ? 'تحديث' : 'إضافة')}
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
                 </div>
               </CardHeader>
               <CardContent>
@@ -308,16 +900,11 @@ export default function AdminDashboard() {
                   <p className="mt-1 text-sm text-gray-500">
                     قم بإضافة قالب شهادة للبدء
                   </p>
-                  <div className="mt-6">
-                    <Button>
-                      <Plus className="w-4 h-4 ml-2" />
-                      إضافة قالب
-                    </Button>
-                  </div>
+
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
+          </TabsContent> */}
         </Tabs>
       </main>
     </div>

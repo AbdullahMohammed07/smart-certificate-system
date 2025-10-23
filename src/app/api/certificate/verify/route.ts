@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db } from '@/lib/prisma'
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,8 +17,7 @@ export async function POST(request: NextRequest) {
       where: {
         email: email,
         name: {
-          contains: fullName,
-          mode: 'insensitive'
+          contains: fullName
         }
       },
       include: {

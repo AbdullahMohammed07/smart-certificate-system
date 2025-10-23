@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { db } from '@/lib/prisma'
 import { CertificateGenerator } from '@/lib/pdf/generator'
 import { emailService } from '@/lib/email/service'
 
@@ -19,8 +19,7 @@ export async function POST(request: NextRequest) {
       where: {
         email: email,
         name: {
-          contains: fullName,
-          mode: 'insensitive'
+          contains: fullName
         }
       },
       include: {

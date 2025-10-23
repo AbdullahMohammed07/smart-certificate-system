@@ -1,6 +1,6 @@
-'use client'
+"use client";
 
-import { useState, useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -45,6 +45,7 @@ interface Certificate {
 }
 
 export default function CertificatesManagement() {
+  const [adminName, setAdminName] = useState("");
   const [certificates, setCertificates] = useState<Certificate[]>([])
   const [filteredCertificates, setFilteredCertificates] = useState<Certificate[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -57,6 +58,11 @@ export default function CertificatesManagement() {
   const router = useRouter()
 
   useEffect(() => {
+    const name = localStorage.getItem('adminName');
+    if (name) {
+      setAdminName(name);
+    }
+   
     const token = localStorage.getItem('adminToken')
     if (!token) {
       router.push('/admin')
@@ -117,11 +123,11 @@ export default function CertificatesManagement() {
       )
     }
 
-    if (filterEvent) {
+    if (filterEvent && filterEvent !== 'all') {
       filtered = filtered.filter(cert => cert.eventId === filterEvent)
     }
 
-    if (filterStatus) {
+    if (filterStatus && filterStatus !== 'all') {
       filtered = filtered.filter(cert => 
         filterStatus === 'issued' ? cert.isIssued : !cert.isIssued
       )
@@ -214,7 +220,7 @@ export default function CertificatesManagement() {
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-sm text-gray-600">
-                مرحباً، {localStorage.getItem('adminName')}
+                مرحباً، {adminName}
               </span>
             </div>
           </div>
@@ -234,6 +240,23 @@ export default function CertificatesManagement() {
             <AlertDescription className="text-green-700">{success}</AlertDescription>
           </Alert>
         )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                إجمالي الشهادات
+              </CardTitle>
+              <FileText className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{certificates.length}</div>
+              <p className="text-xs text-muted-foreground">
+                شهادة تم إنشاؤها
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="flex justify-between items-center mb-6">
           <div>
@@ -270,7 +293,7 @@ export default function CertificatesManagement() {
                     <SelectValue placeholder="اختر الفعالية" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">الكل</SelectItem>
+                    <SelectItem value="all">الكل</SelectItem>
                     {events.map((event) => (
                       <SelectItem key={event.id} value={event.id}>
                         {event.name}
@@ -287,7 +310,7 @@ export default function CertificatesManagement() {
                     <SelectValue placeholder="اختر الحالة" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">الكل</SelectItem>
+                    <SelectItem value="all">الكل</SelectItem>
                     <SelectItem value="issued">صادرة</SelectItem>
                     <SelectItem value="not-issued">غير صادرة</SelectItem>
                   </SelectContent>

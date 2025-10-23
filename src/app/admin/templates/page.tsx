@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -34,6 +34,7 @@ interface Position {
 }
 
 export default function CertificateTemplates() {
+  const [adminName, setAdminName] = useState("");
   const [templates, setTemplates] = useState<Template[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
@@ -64,6 +65,10 @@ export default function CertificateTemplates() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
+    const name = localStorage.getItem('adminName');
+    if (name) {
+      setAdminName(name);
+    }
     const token = localStorage.getItem('adminToken')
     if (!token) {
       router.push('/admin')
@@ -286,7 +291,7 @@ export default function CertificateTemplates() {
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-sm text-gray-600">
-                مرحباً، {localStorage.getItem('adminName')}
+                مرحباً، {adminName}
               </span>
             </div>
           </div>
@@ -307,233 +312,28 @@ export default function CertificateTemplates() {
           </Alert>
         )}
 
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                إجمالي القوالب
+              </CardTitle>
+              <Settings className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{templates.length}</div>
+              <p className="text-xs text-muted-foreground">
+                قالب تم إنشاؤه
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
         <div className="flex justify-between items-center mb-6">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">قوالب الشهادات</h2>
             <p className="text-gray-600">تصميم وإدارة قوالب الشهادات</p>
           </div>
-          
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={() => {
-                setEditingTemplate(null)
-                setFormData({ name: '', backgroundImage: '', fontSize: 24, fontFamily: 'Arial', color: '#000000' })
-                setPositions({
-                  name: { x: 200, y: 200 },
-                  id: { x: 200, y: 250 },
-                  eventName: { x: 200, y: 300 },
-                  date: { x: 200, y: 350 },
-                  qr: { x: 500, y: 400 }
-                })
-              }}>
-                <Plus className="w-4 h-4 ml-2" />
-                إضافة قالب
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
-              <DialogHeader>
-                <DialogTitle>
-                  {editingTemplate ? 'تحديث قالب' : 'إضافة قالب جديد'}
-                </DialogTitle>
-                <DialogDescription>
-                  تصميم قالب شهادة جديد
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">اسم القالب</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>صورة الخلفية</Label>
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      ref={fileInputRef}
-                      className="hidden"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Upload className="w-4 h-4 ml-2" />
-                      رفع صورة
-                    </Button>
-                    {formData.backgroundImage && (
-                      <span className="text-sm text-green-600">تم رفع الصورة</span>
-                    )}
-                  </div>
-                  {formData.backgroundImage && (
-                    <div className="mt-2">
-                      <img
-                        src={formData.backgroundImage}
-                        alt="Background preview"
-                        className="max-w-full h-32 object-cover rounded"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="fontSize">حجم الخط</Label>
-                    <Input
-                      id="fontSize"
-                      type="number"
-                      value={formData.fontSize}
-                      onChange={(e) => setFormData({ ...formData, fontSize: parseInt(e.target.value) })}
-                      min="12"
-                      max="72"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="fontFamily">نوع الخط</Label>
-                    <Select value={formData.fontFamily} onValueChange={(value) => setFormData({ ...formData, fontFamily: value })}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Arial">Arial</SelectItem>
-                        <SelectItem value="Times New Roman">Times New Roman</SelectItem>
-                        <SelectItem value="Courier New">Courier New</SelectItem>
-                        <SelectItem value="Georgia">Georgia</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="color">لون الخط</Label>
-                  <Input
-                    id="color"
-                    type="color"
-                    value={formData.color}
-                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>مواضع النصوص</Label>
-                  <div className="grid grid-cols-2 gap-2 text-sm">
-                    <div>
-                      <Label className="text-xs">اسم المتدرب</Label>
-                      <div className="flex space-x-1">
-                        <Input
-                          type="number"
-                          value={positions.name.x}
-                          onChange={(e) => setPositions({ ...positions, name: { ...positions.name, x: parseInt(e.target.value) } })}
-                          placeholder="X"
-                          className="w-20"
-                        />
-                        <Input
-                          type="number"
-                          value={positions.name.y}
-                          onChange={(e) => setPositions({ ...positions, name: { ...positions.name, y: parseInt(e.target.value) } })}
-                          placeholder="Y"
-                          className="w-20"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs">رقم الشهادة</Label>
-                      <div className="flex space-x-1">
-                        <Input
-                          type="number"
-                          value={positions.id.x}
-                          onChange={(e) => setPositions({ ...positions, id: { ...positions.id, x: parseInt(e.target.value) } })}
-                          placeholder="X"
-                          className="w-20"
-                        />
-                        <Input
-                          type="number"
-                          value={positions.id.y}
-                          onChange={(e) => setPositions({ ...positions, id: { ...positions.id, y: parseInt(e.target.value) } })}
-                          placeholder="Y"
-                          className="w-20"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs">اسم الفعالية</Label>
-                      <div className="flex space-x-1">
-                        <Input
-                          type="number"
-                          value={positions.eventName.x}
-                          onChange={(e) => setPositions({ ...positions, eventName: { ...positions.eventName, x: parseInt(e.target.value) } })}
-                          placeholder="X"
-                          className="w-20"
-                        />
-                        <Input
-                          type="number"
-                          value={positions.eventName.y}
-                          onChange={(e) => setPositions({ ...positions, eventName: { ...positions.eventName, y: parseInt(e.target.value) } })}
-                          placeholder="Y"
-                          className="w-20"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs">التاريخ</Label>
-                      <div className="flex space-x-1">
-                        <Input
-                          type="number"
-                          value={positions.date.x}
-                          onChange={(e) => setPositions({ ...positions, date: { ...positions.date, x: parseInt(e.target.value) } })}
-                          placeholder="X"
-                          className="w-20"
-                        />
-                        <Input
-                          type="number"
-                          value={positions.date.y}
-                          onChange={(e) => setPositions({ ...positions, date: { ...positions.date, y: parseInt(e.target.value) } })}
-                          placeholder="Y"
-                          className="w-20"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs">QR Code</Label>
-                      <div className="flex space-x-1">
-                        <Input
-                          type="number"
-                          value={positions.qr.x}
-                          onChange={(e) => setPositions({ ...positions, qr: { ...positions.qr, x: parseInt(e.target.value) } })}
-                          placeholder="X"
-                          className="w-20"
-                        />
-                        <Input
-                          type="number"
-                          value={positions.qr.y}
-                          onChange={(e) => setPositions({ ...positions, qr: { ...positions.qr, y: parseInt(e.target.value) } })}
-                          placeholder="Y"
-                          className="w-20"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                    إلغاء
-                  </Button>
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading ? 'جاري الحفظ...' : (editingTemplate ? 'تحديث' : 'إضافة')}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
         </div>
 
         {templates.length === 0 ? (

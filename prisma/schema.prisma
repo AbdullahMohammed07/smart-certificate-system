@@ -59,7 +59,7 @@ model Attendee {
 model CertificateTemplate {
   id          String @id @default(cuid())
   name        String
-  backgroundImage String // URL to the template image
+  backgroundImage Bytes? // URL to the template image
   namePosition String   // JSON string with x, y coordinates
   idPosition   String   // JSON string with x, y coordinates
   eventNamePosition String // JSON string with x, y coordinates

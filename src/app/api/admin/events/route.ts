@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { prisma } from '@/lib/prisma'
 import jwt from 'jsonwebtoken'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key'
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'غير مصرح به' }, { status: 401 })
     }
 
-    const events = await db.event.findMany({
+    const events = await prisma.event.findMany({
       include: {
         _count: {
           select: {
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const event = await db.event.create({
+    const event = await prisma.event.create({
       data: {
         name,
         description,

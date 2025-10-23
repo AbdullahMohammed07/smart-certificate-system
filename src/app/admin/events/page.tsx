@@ -7,12 +7,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Calendar, Plus, Users, Edit, Trash2, FileText, Upload } from 'lucide-react'
+import { Calendar, Plus, Users, Edit, Trash2, FileText } from 'lucide-react'
 import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
 
@@ -30,6 +30,7 @@ interface Event {
 }
 
 export default function EventsManagement() {
+  const [adminName, setAdminName] = useState("");
   const [events, setEvents] = useState<Event[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
@@ -46,6 +47,10 @@ export default function EventsManagement() {
   })
 
   useEffect(() => {
+    const name = localStorage.getItem('adminName');
+    if (name) {
+      setAdminName(name);
+    }
     const token = localStorage.getItem('adminToken')
     if (!token) {
       router.push('/admin')
@@ -172,7 +177,7 @@ export default function EventsManagement() {
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-sm text-gray-600">
-                مرحباً، {localStorage.getItem('adminName')}
+                مرحباً، {adminName}
               </span>
             </div>
           </div>
@@ -193,88 +198,28 @@ export default function EventsManagement() {
           </Alert>
         )}
 
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                إجمالي الفعاليات
+              </CardTitle>
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{events.length}</div>
+              <p className="text-xs text-muted-foreground">
+                فعالية تم إنشاؤها
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
         <div className="flex justify-between items-center mb-6">
           <div>
             <h2 className="text-2xl font-bold text-gray-900">الفعاليات</h2>
             <p className="text-gray-600">إدارة فعاليات التدريب والورش والمحاضرات</p>
           </div>
-          
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button onClick={() => {
-                setEditingEvent(null)
-                setFormData({ name: '', description: '', date: '', type: 'training' })
-              }}>
-                <Plus className="w-4 h-4 ml-2" />
-                إضافة فعالية
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-              <DialogHeader>
-                <DialogTitle>
-                  {editingEvent ? 'تحديث فعالية' : 'إضافة فعالية جديدة'}
-                </DialogTitle>
-                <DialogDescription>
-                  أدخل بيانات الفعالية الجديدة
-                </DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">اسم الفعالية</Label>
-                  <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="description">الوصف</Label>
-                  <Textarea
-                    id="description"
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    rows={3}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="date">التاريخ</Label>
-                  <Input
-                    id="date"
-                    type="date"
-                    value={formData.date}
-                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="type">نوع الفعالية</Label>
-                  <Select value={formData.type} onValueChange={(value) => setFormData({ ...formData, type: value })}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="اختر نوع الفعالية" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="training">تدريب</SelectItem>
-                      <SelectItem value="workshop">ورشة عمل</SelectItem>
-                      <SelectItem value="lecture">محاضرة</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                    إلغاء
-                  </Button>
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading ? 'جاري الحفظ...' : (editingEvent ? 'تحديث' : 'إضافة')}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
         </div>
 
         {events.length === 0 ? (
